@@ -26,6 +26,7 @@ def aggregate(df: pd.DataFrame) -> pd.DataFrame:
             min_diario=("valor", "min"),
             max_diario=("valor", "max"),
             dias_uteis=("valor", "count"),
+            fator=("valor", lambda x: (1 + x / 100).prod()),
         )
         .reset_index()
     )
@@ -33,15 +34,11 @@ def aggregate(df: pd.DataFrame) -> pd.DataFrame:
     # variação percentual mês a mês — NaN no primeiro mês é esperado
     monthly["variacao_mensal"] = monthly["media_mensal"].pct_change() * 100
 
-    # acumulado anual via juros compostos — (1 + taxa_diaria).prod() - 1
-    annual = (
-        df.groupby("ano")["valor"]
-        .apply(lambda x: ((1 + x / 100).prod() - 1) * 100)
-        .reset_index()
-        .rename(columns={"valor": "acumulado_anual"})
-    )
-
-    result = monthly.merge(annual, on="ano", how="left")
+    monthly["taxa_mensal"] = (monthly["fator"] - 1) * 100
+    yearly = monthly.groupby("ano")["fator"]
+    monthly["acumulado_ate_mes"] = (yearly.cumprod() - 1) * 100
+    monthly["acumulado_anual"] = (yearly.transform("prod") - 1) * 100
+    result = monthly.drop(columns="fator")
     log.info(f"{len(result)} meses agregados")
     return result
 

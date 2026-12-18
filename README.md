@@ -8,7 +8,16 @@
 
 Pipeline de dados construído com Apache Airflow e arquitetura Medallion, consumindo dados reais da taxa SELIC via API do Banco Central do Brasil.
 
-O objetivo é demonstrar como estruturar um pipeline modular, testado e pronto para produção — da ingestão bruta até métricas consolidadas prontas para análise.
+O objetivo é demonstrar como estruturar um pipeline modular, testado e reproduzível localmente — da ingestão bruta até métricas consolidadas prontas para análise.
+
+## Reconciliação dos indicadores
+
+O histórico documentado de 1.255 observações é separado do controle sintético. Execute `python -m pytest tests/test_pipeline.py -q` para conferir os 60 meses de 2020 a 2024 com 120 observações sintéticas embaralhadas. Duas taxas de 1% produzem 2,01% no mês. O teste verifica cada mês, a virada de ano e a independência de janeiro em relação a fevereiro.
+
+- `media_mensal` é a média aritmética diária. A variação mensal compara essas médias.
+- `taxa_mensal` compõe os fatores diários do mês.
+- `acumulado_ate_mes` compõe apenas os meses disponíveis do ano até a linha atual.
+- `acumulado_anual` preserva o total do ano disponível, repetido em cada mês. Inclui meses posteriores e não deve ser usado como informação disponível na data da linha.
 
 ## Arquitetura
 
@@ -26,7 +35,7 @@ Cada camada tem responsabilidade única e é isolada das demais. Se a Silver fal
 - gold/aggregate.py — gera as métricas consolidadas
 - utils/quality.py — checagens de qualidade entre camadas
 - config.py — paths e variáveis centralizados
-- tests/test_pipeline.py — testes unitários (9/9)
+- tests/test_pipeline.py — testes unitários (11 testes)
 
 ## Decisões Técnicas
 
@@ -81,7 +90,7 @@ Pré-requisitos: Python 3.12+ e pip.
 | test_silver_converte_valor | valor vira float após transformação |
 | test_silver_adiciona_ano_mes | colunas ano e mes são criadas |
 | test_silver_remove_nulos | registros com nulos são removidos |
-| test_gold_gera_60_meses | Gold gera pelo menos 1 mês agregado |
+| test_gold_agrega_janeiro | Três observações de janeiro formam um mês |
 | test_gold_tem_colunas_esperadas | Gold tem todas as colunas de métricas |
 | test_quality_not_empty_levanta_erro | erro se DataFrame vazio |
 | test_quality_no_nulls_levanta_erro | erro se há nulos em colunas críticas |
